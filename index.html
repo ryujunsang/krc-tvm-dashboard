@@ -83,31 +83,70 @@
       }
     });
     
-    function updateDevice(id, data) {
-      let card = document.getElementById(`device-${id}`);
-      if (!card) {
-        card = document.createElement('div');
-        card.className = 'device-card';
-        card.id = `device-${id}`;
-        devicesDiv.appendChild(card);
-      }
-      
-      const tubesHtml = data.tubes ? data.tubes.map((t, i) => 
-        `<div class="tube ${t.count > 0 ? 'active' : ''}">
-          <strong>Tube ${i+1}</strong><br>
-          ${t.count}개
-        </div>`
-      ).join('') : '';
-      
-      card.innerHTML = `
-        <h3>🎰 장비 ID: ${id}</h3>
-        <p><strong>상태:</strong> ${data.status || 'N/A'}</p>
-        <p><strong>온도:</strong> ${data.temperature || 'N/A'}°C</p>
-        <p><strong>총 코인:</strong> ${data.total_coins || 0}개</p>
-        <div class="status-bar">${tubesHtml}</div>
-        <p style="font-size: 12px; color: #999;">마지막 업데이트: ${new Date().toLocaleString('ko-KR')}</p>
-      `;
-    }
+	function updateDevice(id, data) {
+	  let card = document.getElementById(`device-${id}`);
+	  if (!card) {
+		card = document.createElement('div');
+		card.className = 'device-card';
+		card.id = `device-${id}`;
+		devicesDiv.appendChild(card);
+	  }
+
+	  const totalCash = (data.cash_counts || []).reduce((a, b) => a + b, 0);
+	  const totalDispense = (data.dispense_counts || []).reduce((a, b) => a + b, 0);
+
+	  const cashHtml = (data.cash_counts || []).map((v, i) =>
+		`<div class="tube ${v > 0 ? 'active' : ''}">
+		   <strong>Tube ${i+1}</strong><br>
+		   ${v}개
+		 </div>`
+	  ).join('');
+
+	  const depositHtml = (data.deposit_counts || []).map((v, i) =>
+		`<div class="tube ${v > 0 ? 'active' : ''}">
+		   <strong>입금 ${i+1}</strong><br>
+		   ${v}개
+		 </div>`
+	  ).join('');
+
+	  const passHtml = (data.pass_senses || []).map((v, i) =>
+		`<div class="tube ${v ? 'active' : ''}">
+		   <strong>패스 ${i+1}</strong><br>
+		   ${v}
+		 </div>`
+	  ).join('');
+
+	  const countHtml = (data.count_senses || []).map((v, i) =>
+		`<div class="tube ${v ? 'active' : ''}">
+		   <strong>카운트 ${i+1}</strong><br>
+		   ${v}
+		 </div>`
+	  ).join('');
+
+	  card.innerHTML = `
+		<h3>🎰 장비 ID: ${data.device_id || id}</h3>
+		<p><strong>통신 상태:</strong> ${data.ok && data.bcc_ok ? 'OK' : 'NG'}</p>
+		<p><strong>파싱:</strong> ${data.parse_ok ? '정상' : '오류'}</p>
+		<p><strong>총 지폐(호퍼):</strong> ${totalCash}장</p>
+		<p><strong>총 배출 카운트:</strong> ${totalDispense}장</p>
+
+		<h4>호퍼/튜브 카운트</h4>
+		<div class="status-bar">${cashHtml}</div>
+
+		<h4>입금 카운트</h4>
+		<div class="status-bar">${depositHtml}</div>
+
+		<h4>패스 센서</h4>
+		<div class="status-bar">${passHtml}</div>
+
+		<h4>카운트 센서</h4>
+		<div class="status-bar">${countHtml}</div>
+
+		<p style="font-size: 12px; color: #999;">
+		  마지막 업데이트: ${new Date().toLocaleString('ko-KR')}
+		</p>
+	  `;
+	}
     
     client.on('error', (err) => {
       addLog(`❌ 오류: ${err.message}`);
