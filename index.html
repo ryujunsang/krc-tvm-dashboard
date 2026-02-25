@@ -1,0 +1,117 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KRC TVM Dashboard</title>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    body { 
+      font-family: Arial, sans-serif; 
+      margin: 20px; 
+      background: #f5f5f5; 
+    }
+    h1 { color: #333; }
+    .device-card {
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .status-bar {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .tube {
+      flex: 1;
+      background: #ddd;
+      border-radius: 4px;
+      padding: 10px;
+      text-align: center;
+    }
+    .tube.active { background: #4CAF50; color: white; }
+    .log {
+      background: #f9f9f9;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      padding: 10px;
+      max-height: 200px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎰 KRC TVM Dashboard</h1>
+  <div id="devices"></div>
+  <div class="device-card">
+    <h3>📋 실시간 로그</h3>
+    <div id="log" class="log"></div>
+  </div>
+
+  <script>
+    // MQTT 연결 설정 (라즈베리파이 IP로 변경 필요)
+    const client = mqtt.connect('ws://192.168.4.47:9001');
+    
+    const log = document.getElementById('log');
+    const devicesDiv = document.getElementById('devices');
+    
+    function addLog(msg) {
+      const time = new Date().toLocaleTimeString('ko-KR');
+      log.innerHTML = `[${time}] ${msg}<br>` + log.innerHTML;
+    }
+    
+    client.on('connect', () => {
+      addLog('✅ MQTT 연결됨');
+      client.subscribe('krc/+/status', (err) => {
+        if (!err) addLog('📡 구독 시작: krc/+/status');
+      });
+    });
+    
+    client.on('message', (topic, message) => {
+      try {
+        const data = JSON.parse(message.toString());
+        const deviceId = topic.split('/')[1];
+        
+        addLog(`📥 ${deviceId} 데이터 수신`);
+        updateDevice(deviceId, data);
+      } catch (e) {
+        addLog(`⚠️ 파싱 오류: ${e.message}`);
+      }
+    });
+    
+    function updateDevice(id, data) {
+      let card = document.getElementById(`device-${id}`);
+      if (!card) {
+        card = document.createElement('div');
+        card.className = 'device-card';
+        card.id = `device-${id}`;
+        devicesDiv.appendChild(card);
+      }
+      
+      const tubesHtml = data.tubes ? data.tubes.map((t, i) => 
+        `<div class="tube ${t.count > 0 ? 'active' : ''}">
+          <strong>Tube ${i+1}</strong><br>
+          ${t.count}개
+        </div>`
+      ).join('') : '';
+      
+      card.innerHTML = `
+        <h3>🎰 장비 ID: ${id}</h3>
+        <p><strong>상태:</strong> ${data.status || 'N/A'}</p>
+        <p><strong>온도:</strong> ${data.temperature || 'N/A'}°C</p>
+        <p><strong>총 코인:</strong> ${data.total_coins || 0}개</p>
+        <div class="status-bar">${tubesHtml}</div>
+        <p style="font-size: 12px; color: #999;">마지막 업데이트: ${new Date().toLocaleString('ko-KR')}</p>
+      `;
+    }
+    
+    client.on('error', (err) => {
+      addLog(`❌ 오류: ${err.message}`);
+    });
+  </script>
+</body>
+</html>
